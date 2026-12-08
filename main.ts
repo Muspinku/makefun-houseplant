@@ -29,6 +29,16 @@ export function validateEntry(entry: string): void {
   if (!/[A-Za-z]/.test(entry)) {
     throw new Error("entry must contain at least one letter");
   }
+  // Reject any other control characters (tab, bell, etc.) — a clean
+  // single line must contain only printable characters and spaces.
+  if (/[\u0000-\u001F\u007F]/.test(entry)) {
+    throw new Error("entry must not contain control characters");
+  }
+  // A review is more than one word: require at least one space so the
+  // entry cannot degenerate into a bare label like "Pothos."
+  if (!entry.includes(" ")) {
+    throw new Error("entry must contain more than one word");
+  }
 }
 
 export function writeEntry(entry: string): string {
@@ -40,6 +50,15 @@ export function writeEntry(entry: string): string {
   const roundTrip = readFileSync(outPath, "utf8");
   if (roundTrip !== entry) {
     throw new Error("round-trip check failed: entry.txt differs from entry");
+  }
+  // Byte-length verification: the file must hold exactly the entry's
+  // UTF-8 bytes (the em dash is multi-byte) with no trailing newline.
+  const expectedBytes = Buffer.byteLength(entry, "utf8");
+  const actualBytes = readFileSync(outPath).length;
+  if (actualBytes !== expectedBytes) {
+    throw new Error(
+      `byte-length mismatch: expected ${expectedBytes}, got ${actualBytes}`,
+    );
   }
   return outPath;
 }
